@@ -733,6 +733,20 @@
             }
         };
 
+        const playInsult = () => {
+            const insults = [
+                "chơi ăn gian à",
+                "bẩn tính thế",
+                "tâm sinh tướng",
+                "có công mài sắt có ngày ăn gian",
+                "coi coi cái mặt đểu chưa kìa",
+                "đồ điếm thúi, thối tha này"
+            ];
+            const insult = insults[Math.floor(Math.random() * insults.length)];
+            speak(insult);
+            showToast("Bị bắt quả tang: " + insult);
+        };
+
         // --- SOCKET.IO NETWORK LOGIC ---
         socket.on('gameAction', (msg) => {
             handleNetworkMessage(msg);
@@ -809,7 +823,7 @@
                     if (payload.success) {
                         showWinPopup(payload.playerName, payload.type);
                     } else if (payload.target === myId) {
-                        showToast("Chưa đúng! Vui lòng kiểm tra lại.");
+                        playInsult();
                     }
                     break;
 
@@ -1395,7 +1409,8 @@
             });
             
             if(!valid) {
-                return showToast("Chưa đủ điều kiện! Bạn chưa đánh dấu đủ ô.");
+                playInsult();
+                return;
             }
             
             broadcast('BINGO_CLAIM', { type, ticketId: targetTicketId, rowIdx: targetRowIdx });
