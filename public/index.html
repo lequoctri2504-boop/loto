@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lô Tô của trí-quận 8- gò vấp</title>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #1a237e;
+            --primary-color: #ffd700;
+            --secondary-color: #4caf50;
+            --accent-color: #ff5252;
+            --empty-bg: #e53935;
+            --text-dark: #333;
+            --text-light: #fff;
+            --border-radius: 12px;
+            --cell-size: 32px;
+        }
+
+        @media (min-width: 768px) {
+            :root {
+                --cell-size: 40px;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Baloo 2', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: none;
+            border-radius: 50px;
+            padding: 10px 24px;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s, filter 0.2s;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        button:disabled {
+            filter: grayscale(100%);
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        button.danger {
+            background-color: var(--accent-color);
+            color: white;
+        }
+
+        input, select {
+            border: 2px solid var(--primary-color);
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 1.1rem;
+            outline: none;
+            width: 100%;
+            max-width: 300px;
+            margin-bottom: 12px;
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+        
+        input { text-align: center; }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            flex: 1;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* TICKET CSS */
+        .ticket-container {
+            background: white;
+            padding: 10px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 500px;
+            position: relative;
+        }
+
+        .ticket-header {
+            display: flex;
+            justify-content: space-between;
+            color: var(--text-dark);
+            margin-bottom: 5px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .ticket-grid {
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 2px;
+            background-color: var(--text-dark);
+            border: 2px solid var(--text-dark);
+            border-radius: 4px;
+        }
+
+        .cell {
+            background-color: white;
+            aspect-ratio: 0.75; /* Taller than wide */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-dark);
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            font-family: Impact, 'Arial Narrow', sans-serif;
+            border-radius: 0; /* Sharp corners */
+        }
+
+        .cell.empty {
+            background-color: var(--empty-bg);
+            cursor: default;
+        }
+
+        .cell.marked {
+            background-color: white;
+            color: var(--text-dark);
+        }
+        
+        /* Mô phỏng đánh dấu bằng vòng tròn đỏ (giống như lấy bút khoanh tròn) */
+        .cell.marked::after {
+            content: '';
+            position: absolute;
+            width: 80%;
+            aspect-ratio: 1;
+            border: 3px solid #ff1744;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: 0 0 5px rgba(255, 23, 68, 0.5);
+        }
+        
+        .cell.highlight {
+            animation: pulse 1s infinite alternate;
+            box-shadow: inset 0 0 10px var(--primary-color);
+        }
+
+        .ticket-locked {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.6);
+            border-radius: var(--border-radius);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+            z-index: 10;
+        }
+        
+        .ticket-selectable {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .ticket-selectable:hover {
+            transform: scale(1.02);
+        }
+        
+        .ticket-selected {
+            border: 4px solid var(--secondary-color);
+            transform: scale(1.05);
+        }
+
+        /* ANIMATIONS */
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-30px);}
+            60% {transform: translateY(-15px);}
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+
+        .bounce { animation: bounce 1s ease; }
+
+        /* SPECIFIC SCREENS */
+        .title {
+            font-size: 3rem;
+            color: var(--primary-color);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+            text-align: center;
+            line-height: 1.2;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .room-code {
+            font-size: 2.5rem;
+            letter-spacing: 5px;
+            color: var(--primary-color);
+            font-weight: 800;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+        
+        .player-list {
+            list-style: none;
+            margin-top: 15px;
+            text-align: left;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .player-list li {
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .tickets-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        @media (min-width: 768px) {
+            .tickets-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (min-width: 1024px) {
+            .tickets-grid { grid-template-columns: 1fr 1fr 1fr; }
+        }
+
+        .drawn-number-huge {
+            font-size: 8rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            text-shadow: 0 0 20px rgba(255,215,0,0.5);
+            line-height: 1;
+            margin: 20px 0;
+            height: 130px;
+        }
+
+        .number-text {
+            font-size: 1.5rem;
+            color: white;
+            margin-bottom: 20px;
+            height: 35px;
+        }
+
+        .number-board {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 2px;
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 10px;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 20px;
+        }
+
+        .board-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            background: rgba(0,0,0,0.3);
+            border-radius: 4px;
+        }
+        
+        .board-cell.drawn {
+            background: var(--primary-color);
+            color: var(--text-dark);
+            font-weight: 700;
+        }
+
+        .history {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            max-width: 100%;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        
+        .history-ball {
+            min-width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: white;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        .action-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+        }
+
+        @keyframes pulse-btn {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 82, 82, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 82, 82, 0); }
+        }
+        #btn-host-start-play:not(:disabled) {
+            animation: pulse-btn 1.5s infinite;
+        }
+
+        /* POPUP WIN */
+        #win-popup {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            z-index: 999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #win-popup.active { display: flex; }
+        
+        .win-title {
+            font-size: 5rem;
+            color: var(--primary-color);
+            text-transform: uppercase;
+            animation: pulse 0.5s infinite alternate;
+            text-align: center;
+        }
+        
+        .win-name { font-size: 2.5rem; color: white; margin: 20px 0; }
+        
+        canvas#fireworks {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 998;
+        }
+        
+        .setting-group {
+            text-align: left;
+            margin-bottom: 15px;
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .setting-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--accent-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: 700;
+            z-index: 1000;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .toast.show { opacity: 1; }
+
+        .emoji-bar {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .emoji-btn {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 10px;
+            font-size: 1.5rem;
+            border-radius: 5px;
+        }
+        .floating-emoji {
+            position: fixed;
+            font-size: 2rem;
+            pointer-events: none;
+            animation: floatUp 2s ease-out forwards;
+            z-index: 900;
+        }
+        
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-100px) scale(1.5); opacity: 0; }
+        }
+        
+        .row-progress {
+            font-size: 0.8rem;
+            color: var(--secondary-color);
+            margin-top: 5px;
+            text-align: right;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toast" class="toast">Thông báo</div>
+    <canvas id="fireworks"></canvas>
+
+    <!-- POPUP THẮNG -->
+    <div id="win-popup">
+        <div class="win-title" id="win-type">LÔ TÔ!</div>
+        <div class="win-name" id="win-player-name">Tên Người Chơi</div>
+        <button onclick="closeWinPopup()" style="margin-top: 30px;">Tiếp tục chơi</button>
+    </div>
+
+    <!-- MÀN HÌNH CHÍNH -->
+    <div id="screen-main" class="screen active">
+        <h1 class="title">LÔ TÔ<br>quận 8- gò vấp</h1>
+        <div class="card">
+            <input type="text" id="player-name" placeholder="Nhập tên của bạn" maxlength="15">
+            <button onclick="createRoom()" style="width: 100%; margin-bottom: 15px;">Tạo Phòng Mới</button>
+            
+            <div style="margin: 20px 0; color: rgba(255,255,255,0.5);">Hoặc</div>
+            
+            <input type="text" id="room-code-input" placeholder="Nhập mã phòng (6 ký tự)" maxlength="6" style="text-transform: uppercase;">
+            <button onclick="joinRoom()" style="width: 100%; background-color: var(--secondary-color);">Vào Phòng</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH CÀI ĐẶT PHÒNG (HOST) -->
+    <div id="screen-setup" class="screen">
+        <h2 style="margin-bottom: 10px;">PHÒNG CỦA BẠN</h2>
+        <div class="room-code" id="display-room-code">ABCDEF</div>
+        <p style="margin-bottom: 20px;">Chia sẻ mã này cho người chơi khác</p>
+        
+        <div class="card" style="max-width: 500px;">
+            <div class="setting-group" id="host-settings" style="display: none;">
+                <label>Chế độ quay số:</label>
+                <select id="setting-auto" onchange="toggleSpeedSetting()">
+                    <option value="manual">Thủ công (Host bấm quay)</option>
+                    <option value="math">Thủ công (Đọc phép tính)</option>
+                    <option value="auto">Tự động quay</option>
+                </select>
+                
+                <div id="speed-setting" style="display: none; margin-top: 10px;">
+                    <label>Tốc độ quay:</label>
+                    <select id="setting-speed">
+                        <option value="3000">Nhanh (3 giây)</option>
+                        <option value="5000" selected>Vừa (5 giây)</option>
+                        <option value="10000">Chậm (10 giây)</option>
+                    </select>
+                </div>
+                
+                <label style="margin-top: 15px;">Số tờ lô tô tối đa / người:</label>
+                <select id="setting-max-tickets">
+                    <option value="1">1 tờ</option>
+                    <option value="2">2 tờ</option>
+                    <option value="3" selected>3 tờ</option>
+                </select>
+            </div>
+            
+            <div id="waiting-msg" style="display: none; font-size: 1.2rem; margin-bottom: 20px; color: var(--primary-color);">
+                Đang chờ chủ phòng cài đặt và bắt đầu...
+            </div>
+
+            <h3 style="text-align: left; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 5px;">Người chơi (<span id="player-count">1</span>)</h3>
+            <ul class="player-list" id="setup-player-list">
+                <!-- Danh sách người chơi -->
+            </ul>
+            
+            <button id="btn-start-selection" onclick="startSelection()" style="width: 100%; margin-top: 20px; display: none;" disabled>Bắt Đầu Chọn Tờ</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH CHỌN TỜ -->
+    <div id="screen-selection" class="screen">
+        <h2>CHỌN TỜ LÔ TÔ</h2>
+        <p>Bạn được chọn tối đa <span id="sel-max-tickets" style="color:var(--primary-color); font-weight:bold;">3</span> tờ (<span id="sel-current">0</span>/<span id="sel-max">3</span>)</p>
+        
+        <div class="tickets-grid" id="selection-tickets-grid">
+            <!-- 12 tờ lô tô -->
+        </div>
+        
+        <div style="height: 80px;"></div>
+        <div class="action-bar">
+            <button id="btn-confirm-tickets" onclick="confirmTickets()" disabled>Xác Nhận Chọn (<span id="sel-btn-count">0</span>)</button>
+            <button id="btn-host-start-play" class="danger" onclick="hostStartPlay()" style="display: none;" disabled>Bắt Đầu Quay Số!</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH HOST (KHI CHƠI) -->
+    <div id="screen-host" class="screen">
+        <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; margin-bottom: 10px;">
+            <div>Mã phòng: <strong style="color:var(--primary-color)">ROOM</strong></div>
+            <button class="emoji-btn" onclick="sendEmoji('🎉')">🎉</button>
+        </div>
+
+        <div class="drawn-number-huge" id="host-current-number">--</div>
+        <div class="number-text" id="host-number-text">Đang chờ quay...</div>
+        <button id="btn-host-hint" onclick="revealAnswer()" style="display: none; background: #9c27b0; margin-bottom: 15px; font-size: 1rem;">Hiển thị đáp án (Còn 10 lần)</button>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+            <button id="btn-draw" onclick="drawNumber()" style="font-size: 1.5rem; padding: 15px 40px;">QUAY SỐ</button>
+            <button id="btn-auto-toggle" onclick="toggleAutoDraw()" style="display:none; background: var(--secondary-color);">Tạm Dừng</button>
+        </div>
+
+        <div class="history" id="host-history">
+            <!-- Lịch sử số -->
+        </div>
+
+        <div class="number-board" id="host-board">
+            <!-- 90 ô số -->
+        </div>
+        
+        <div class="card" style="width: 100%; max-width: 500px; padding: 15px;">
+            <h4 style="text-align: left; margin-bottom: 10px;">Trạng thái người chơi</h4>
+            <ul class="player-list" id="host-player-status" style="max-height: 150px; font-size: 0.9rem;">
+            </ul>
+        </div>
+        
+        <h3 style="margin-top: 30px;">TỜ CỦA BẠN (CHỦ PHÒNG)</h3>
+        <div class="tickets-grid" id="host-tickets-container" style="margin-bottom: 100px;">
+            <!-- Các tờ của host -->
+        </div>
+
+        <div class="action-bar" id="host-action-bar" style="display: none;">
+            <button onclick="declareBingo('loto')" style="background-color: var(--secondary-color);">LÔ TÔ!</button>
+            <button onclick="declareBingo('fullhouse')" style="background-color: var(--primary-color); color: var(--bg-color);">FULL HOUSE</button>
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH PLAYER (KHI CHƠI) -->
+    <div id="screen-player" class="screen">
+        <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.1rem;">Số vừa quay:</span> 
+                <strong id="player-current-number" style="font-size: 1.5rem; color:var(--primary-color);">--</strong>
+                <button id="btn-player-hint" onclick="revealAnswer()" style="display: none; background: #9c27b0; font-size: 0.8rem; padding: 5px 10px; border-radius: 5px;">Đáp án (10)</button>
+            </div>
+            <div class="emoji-bar">
+                <button class="emoji-btn" onclick="sendEmoji('🍀')">🍀</button>
+                <button class="emoji-btn" onclick="sendEmoji('😱')">😱</button>
+                <button class="emoji-btn" onclick="sendEmoji('🎉')">🎉</button>
+            </div>
+        </div>
+
+        <div class="tickets-grid" id="player-tickets-container" style="margin-top: 0;">
+            <!-- Các tờ của người chơi -->
+        </div>
+
+        <div style="height: 80px;"></div>
+        <div class="action-bar">
+            <button onclick="declareBingo('loto')" style="background-color: var(--secondary-color);">LÔ TÔ!</button>
+            <button onclick="declareBingo('fullhouse')" style="background-color: var(--primary-color); color: var(--bg-color);">FULL HOUSE</button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        /**
+         * LOTO ONLINE - SINGLE FILE
+         */
+
+        // --- CẤU HÌNH & TRẠNG THÁI ---
+        const socket = io();
+        let isHost = false;
+        let myId = Math.random().toString(36).substring(2, 9);
+        let myName = "";
+        let roomCode = "";
+        
+        let state = {
+            status: 'waiting', // waiting, setup, selecting, playing, ended
+            settings: { auto: false, speed: 5000, maxTickets: 3 },
+            players: {}, // id: {name, isHost, tickets: [], ready: false}
+            allTickets: [], // 12 generated tickets
+            drawnNumbers: [],
+            availableNumbers: Array.from({length: 90}, (_, i) => i + 1)
+        };
+
+        let mySelectedTicketIds = [];
+        let autoDrawInterval = null;
+        let myHints = 10;
+        let revealedNumberIndex = -1;
+
+        function revealAnswer() {
+            let isRevealed = (revealedNumberIndex === (state.drawnNumbers.length - 1));
+            if (myHints > 0 && state.settings.drawMode === 'math' && !isRevealed) {
+                myHints--;
+                revealedNumberIndex = state.drawnNumbers.length - 1;
+                updateUIBasedOnState();
+            }
+        }
+
+        // --- TIỆN ÍCH ---
+        const $ = id => document.getElementById(id);
+        const showScreen = id => {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            $(id).classList.add('active');
+        };
+        const showToast = msg => {
+            const t = $('toast');
+            t.innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        };
+        const generateRoomCode = () => Math.random().toString(36).substring(2, 8).toUpperCase();
+        
+        const generateMathEquation = (num) => {
+            const ops = ['+', '-'];
+            let factors = [];
+            for(let i=2; i<=10; i++) {
+                if(num % i === 0 && num/i <= 20) factors.push(i);
+            }
+            if(factors.length > 0) ops.push('*');
+            if(num <= 20) ops.push('/');
+            
+            const op = ops[Math.floor(Math.random() * ops.length)];
+            let a, b, speakStr, displayStr;
+            
+            if (op === '+') {
+                if (num === 1) { a = 1; b = 0; }
+                else {
+                    a = Math.floor(Math.random() * (num - 1)) + 1;
+                    b = num - a;
+                }
+                speakStr = `${a} cộng ${b}`;
+                displayStr = `${a} + ${b} = ?`;
+            } else if (op === '-') {
+                b = Math.floor(Math.random() * 20) + 1;
+                a = num + b;
+                speakStr = `${a} trừ ${b}`;
+                displayStr = `${a} - ${b} = ?`;
+            } else if (op === '*') {
+                b = factors[Math.floor(Math.random() * factors.length)];
+                a = num / b;
+                speakStr = `${a} nhân ${b}`;
+                displayStr = `${a} × ${b} = ?`;
+            } else if (op === '/') {
+                b = Math.floor(Math.random() * 9) + 2;
+                a = num * b;
+                speakStr = `${a} chia ${b}`;
+                displayStr = `${a} ÷ ${b} = ?`;
+            }
+            return { speak: speakStr, display: displayStr };
+        };
+
+        const numberToWords = (num) => {
+            if(!num) return "";
+            const units = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+            if (num < 10) return units[num];
+            const chuc = Math.floor(num / 10);
+            const donvi = num % 10;
+            let res = "";
+            if (chuc === 1) res = "Mười";
+            else res = units[chuc] + " mươi";
+            if (donvi === 1 && chuc > 1) res += " mốt";
+            else if (donvi === 4 && chuc > 1) res += " tư";
+            else if (donvi === 5) res += " lăm";
+            else if (donvi !== 0) res += " " + units[donvi];
+            return res.charAt(0).toUpperCase() + res.slice(1);
+        };
+        const speak = (text) => {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                speechSynthesis.speak(u);
+            }
+        };
+
+        // --- SOCKET.IO NETWORK LOGIC ---
+        socket.on('gameAction', (msg) => {
+            handleNetworkMessage(msg);
+        });
+
+        function initBroadcast(code) {
+            roomCode = code;
+            socket.emit('joinRoom', code);
+        }
+
+        function broadcast(type, payload = {}) {
+            socket.emit('gameAction', { room: roomCode, type, senderId: myId, payload });
+        }
+
+        function handleNetworkMessage(msg) {
+            const { type, senderId, payload } = msg;
+
+            switch(type) {
+                // Host nhận yêu cầu vào phòng
+                case 'JOIN_REQ':
+                    if (isHost && state.status === 'setup') {
+                        state.players[senderId] = { name: payload.name, isHost: false, tickets: [], ready: false };
+                        syncState();
+                    } else if (isHost) {
+                        broadcast('ERROR', { target: senderId, msg: 'Phòng đang chơi, không thể vào!' });
+                    }
+                    break;
+                
+                // Mọi người nhận state mới từ Host
+                case 'SYNC_STATE':
+                    state = payload.state;
+                    updateUIBasedOnState();
+                    break;
+                
+                // Player báo lỗi
+                case 'ERROR':
+                    if(payload.target === myId) {
+                        showToast(payload.msg);
+                        showScreen('screen-main');
+                    }
+                    break;
+                
+                // Player chọn vé
+                case 'TICKET_SELECT':
+                    if (isHost && state.status === 'selecting') {
+                        const { ticketId, isSelecting } = payload;
+                        let t = state.allTickets.find(x => x.id === ticketId);
+                        if(t) {
+                            if(isSelecting && !t.owner) t.owner = senderId;
+                            else if(!isSelecting && t.owner === senderId) t.owner = null;
+                            syncState();
+                        }
+                    }
+                    break;
+
+                // Player xác nhận vé
+                case 'PLAYER_READY':
+                    if (isHost && state.status === 'selecting') {
+                        state.players[senderId].ready = true;
+                        state.players[senderId].tickets = payload.tickets;
+                        syncState();
+                        checkAllPlayersReady();
+                    }
+                    break;
+
+                // Player báo Bingo
+                case 'BINGO_CLAIM':
+                    if (isHost) {
+                        handleBingoClaim(senderId, payload.type, payload.ticketId, payload.rowIdx);
+                    }
+                    break;
+
+                case 'BINGO_RESULT':
+                    if (payload.success) {
+                        showWinPopup(payload.playerName, payload.type);
+                    } else if (payload.target === myId) {
+                        showToast("Chưa đúng! Vui lòng kiểm tra lại.");
+                    }
+                    break;
+
+                case 'EMOJI':
+                    showFloatingEmoji(payload.emoji);
+                    break;
+            }
+        }
+
+        function syncState() {
+            if(isHost) {
+                broadcast('SYNC_STATE', { state });
+                updateUIBasedOnState();
+            }
+        }
+
+        // --- KHỞI TẠO & VÀO PHÒNG ---
+        function createRoom() {
+            const name = $('player-name').value.trim();
+            if(!name) return showToast("Vui lòng nhập tên!");
+            
+            myName = name;
+            isHost = true;
+            let code = generateRoomCode();
+            initBroadcast(code);
+            
+            state.status = 'setup';
+            state.players[myId] = { name: myName, isHost: true, tickets: [], ready: false };
+            
+            $('display-room-code').innerText = code;
+            $('host-settings').style.display = 'block';
+            $('btn-start-selection').style.display = 'block';
+            $('waiting-msg').style.display = 'none';
+            
+            showScreen('screen-setup');
+            syncState();
+        }
+
+        function joinRoom() {
+            const name = $('player-name').value.trim();
+            const code = $('room-code-input').value.trim().toUpperCase();
+            
+            if(!name) return showToast("Vui lòng nhập tên!");
+            if(code.length !== 6) return showToast("Mã phòng phải có 6 ký tự!");
+            
+            myName = name;
+            isHost = false;
+            initBroadcast(code);
+            
+            $('display-room-code').innerText = code;
+            $('host-settings').style.display = 'none';
+            $('btn-start-selection').style.display = 'none';
+            $('waiting-msg').style.display = 'block';
+            
+            showScreen('screen-setup');
+            
+            // Gửi yêu cầu vào phòng
+            broadcast('JOIN_REQ', { name: myName });
+        }
+
+        // --- SETUP SCREEN LOGIC ---
+        function toggleSpeedSetting() {
+            $('speed-setting').style.display = $('setting-auto').value === 'auto' ? 'block' : 'none';
+        }
+
+        // --- GENERATE TICKETS ---
+        function generateBlockData() {
+            while (true) {
+                let grid = Array(3).fill(null).map(() => Array(9).fill(0));
+                let colCounts = [1,1,1,2,2,2,2,2,2].sort(() => Math.random() - 0.5);
+                
+                let rowCounts = [0,0,0];
+                let valid = true;
+                for (let c = 0; c < 9; c++) {
+                    let availableRows = [0,1,2].filter(r => rowCounts[r] < 5);
+                    if (availableRows.length < colCounts[c]) {
+                        valid = false; break;
+                    }
+                    availableRows.sort(() => Math.random() - 0.5);
+                    let picked = availableRows.slice(0, colCounts[c]);
+                    for (let r of picked) {
+                        grid[r][c] = 1;
+                        rowCounts[r]++;
+                    }
+                }
+                if (valid && rowCounts.every(c => c === 5)) {
+                    let cardData = Array(3).fill(null).map(() => Array(9).fill(null));
+                    const ranges = [
+                        {min: 1, max: 9}, {min: 10, max: 19}, {min: 20, max: 29},
+                        {min: 30, max: 39}, {min: 40, max: 49}, {min: 50, max: 59},
+                        {min: 60, max: 69}, {min: 70, max: 79}, {min: 80, max: 90}
+                    ];
+
+                    for (let c = 0; c < 9; c++) {
+                        let rowsForCol = [];
+                        for (let r = 0; r < 3; r++) {
+                            if (grid[r][c] === 1) rowsForCol.push(r);
+                        }
+                        
+                        let nums = [];
+                        let range = ranges[c];
+                        while(nums.length < rowsForCol.length) {
+                            let rNum = Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+                            if(!nums.includes(rNum)) nums.push(rNum);
+                        }
+                        nums.sort((a,b) => a - b);
+                        
+                        for(let i=0; i<rowsForCol.length; i++) {
+                            cardData[rowsForCol[i]][c] = nums[i];
+                        }
+                    }
+                    return cardData;
+                }
+            }
+        }
+
+        function generateCard(idStr) {
+            let data = [
+                ...generateBlockData(),
+                ...generateBlockData(),
+                ...generateBlockData()
+            ];
+            const colors = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#e91e63', '#00acc1'];
+            let color = colors[Math.floor(Math.random() * colors.length)];
+            return { id: idStr, data: data, color: color, owner: null };
+        }
+
+        function startSelection() {
+            if(!isHost) return;
+            
+            state.settings.drawMode = $('setting-auto').value;
+            state.settings.auto = $('setting-auto').value === 'auto';
+            state.settings.speed = parseInt($('setting-speed').value);
+            state.settings.maxTickets = parseInt($('setting-max-tickets').value);
+            
+            // Tạo 12 tờ
+            state.allTickets = Array.from({length: 12}, (_, i) => generateCard('T' + (i+1)));
+            state.status = 'selecting';
+            
+            syncState();
+        }
+
+        // --- CẬP NHẬT UI TỔNG HỢP ---
+        function updateUIBasedOnState() {
+            // Setup Screen
+            if(state.status === 'setup') {
+                showScreen('screen-setup');
+                const list = $('setup-player-list');
+                list.innerHTML = '';
+                let count = 0;
+                for(let id in state.players) {
+                    count++;
+                    list.innerHTML += `<li><span>${state.players[id].name} ${id === myId ? '(Bạn)' : ''}</span> <span>${state.players[id].isHost ? '👑' : '🟢'}</span></li>`;
+                }
+                $('player-count').innerText = count;
+                if(isHost) {
+                    $('btn-start-selection').disabled = count < 1; // Cho phép 1 người test, thực tế count < 2
+                }
+            }
+            
+            // Selection Screen
+            if(state.status === 'selecting') {
+                if(document.querySelector('.screen.active').id !== 'screen-selection') {
+                    showScreen('screen-selection');
+                    $('sel-max-tickets').innerText = state.settings.maxTickets;
+                    $('sel-max').innerText = state.settings.maxTickets;
+                }
+                
+                // --- Xử lý loại bỏ vé trùng (Race Condition) ---
+                let removed = false;
+                mySelectedTicketIds = mySelectedTicketIds.filter(tId => {
+                    let t = state.allTickets.find(x => x.id === tId);
+                    if(t && t.owner && t.owner !== myId) {
+                        removed = true;
+                        return false;
+                    }
+                    return true;
+                });
+                if (removed) {
+                    showToast("Một tờ bạn vừa chọn đã bị người khác nhanh tay lấy mất!");
+                }
+                // -----------------------------------------------
+
+                renderSelectionGrid();
+                
+                if(isHost) {
+                    const allReady = Object.values(state.players).every(p => p.ready);
+                    $('btn-host-start-play').style.display = 'block';
+                    $('btn-host-start-play').disabled = !allReady;
+                }
+            }
+
+            // Playing Screen
+            if(state.status === 'playing') {
+                if(document.querySelector('.screen.active').id !== 'screen-host' && document.querySelector('.screen.active').id !== 'screen-player') {
+                    if(isHost) initHostPlayingScreen();
+                    else initPlayerPlayingScreen();
+                }
+                
+                // Update numbers
+                const lastNum = state.drawnNumbers[state.drawnNumbers.length - 1];
+                if(lastNum) {
+                    if(isHost) {
+                        let el = $('host-current-number');
+                        let txtEl = $('host-number-text');
+                        let hintBtn = $('btn-host-hint');
+                        
+                        el.classList.remove('bounce');
+                        void el.offsetWidth; // trigger reflow
+                        el.classList.add('bounce');
+                        
+                        let isRevealed = (revealedNumberIndex === (state.drawnNumbers.length - 1));
+                        
+                        if (state.settings.drawMode === 'math' && !isRevealed) {
+                            el.innerText = state.currentEquationText;
+                            el.style.fontSize = '3rem';
+                            txtEl.innerText = "Trợ giúp: -1 lần (Cả trận 10 lần)";
+                            hintBtn.style.display = 'block';
+                            hintBtn.innerText = `Hiển thị đáp án (Còn ${myHints} lần)`;
+                            hintBtn.disabled = myHints <= 0;
+                        } else {
+                            el.innerText = lastNum;
+                            el.style.fontSize = '6rem';
+                            txtEl.innerText = numberToWords(lastNum);
+                            hintBtn.style.display = 'none';
+                        }
+                        
+                        // Update board
+                        document.querySelectorAll('.board-cell').forEach(c => {
+                            const val = parseInt(c.innerText);
+                            if (state.drawnNumbers.includes(val)) {
+                                if (state.settings.drawMode === 'math' && !isRevealed && val === lastNum) {
+                                    // skip highlighting the unrevealed latest number
+                                } else {
+                                    c.classList.add('drawn');
+                                }
+                            }
+                        });
+                        
+                        // Update history
+                        let histHtml = '';
+                        let recent = [...state.drawnNumbers].reverse().slice(0,10);
+                        if (state.settings.drawMode === 'math' && !isRevealed && recent.length > 0) {
+                            recent[0] = "?";
+                        }
+                        recent.forEach(n => histHtml += `<div class="history-ball">${n}</div>`);
+                        $('host-history').innerHTML = histHtml;
+                    } else {
+                        let el = $('player-current-number');
+                        let hintBtn = $('btn-player-hint');
+                        
+                        el.classList.remove('bounce');
+                        void el.offsetWidth;
+                        el.classList.add('bounce');
+                        
+                        let isRevealed = (revealedNumberIndex === (state.drawnNumbers.length - 1));
+                        if (state.settings.drawMode === 'math' && !isRevealed) {
+                            el.innerText = state.currentEquationText;
+                            hintBtn.style.display = 'block';
+                            hintBtn.innerText = `Đáp án (${myHints})`;
+                            hintBtn.disabled = myHints <= 0;
+                        } else {
+                            el.innerText = lastNum + " (" + numberToWords(lastNum) + ")";
+                            hintBtn.style.display = 'none';
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- SELECTION LOGIC ---
+        function renderSelectionGrid() {
+            const grid = $('selection-tickets-grid');
+            grid.innerHTML = '';
+            
+            state.allTickets.forEach(ticket => {
+                const container = document.createElement('div');
+                container.className = 'ticket-container ticket-selectable';
+                if(mySelectedTicketIds.includes(ticket.id)) {
+                    container.classList.add('ticket-selected');
+                }
+                
+                let isLocked = ticket.owner && ticket.owner !== myId;
+                
+                let html = `<div class="ticket-header"><span>TỜ (BẢNG) ${ticket.id}</span></div>`;
+                html += `<div class="ticket-grid">`;
+                
+                for(let r=0; r<9; r++) {
+                    if(r === 3 || r === 6) {
+                        html += `<div style="grid-column: span 9; text-align: center; font-size: 0.6rem; letter-spacing: 2px; color: #555; border-top: 1px dashed #999; border-bottom: 1px dashed #999; background: #fff; margin: 1px 0; padding: 2px 0;">-- -- Lô Tô -- --</div>`;
+                    }
+                    for(let c=0; c<9; c++) {
+                        let val = ticket.data[r][c];
+                        if(val) {
+                            html += `<div class="cell">${val}</div>`;
+                        } else {
+                            html += `<div class="cell empty" style="background-color: ${ticket.color}"></div>`;
+                        }
+                    }
+                }
+                html += `</div>`;
+                
+                if(isLocked) {
+                    let ownerName = state.players[ticket.owner]?.name || 'Đã chọn';
+                    html += `<div class="ticket-locked">🔒<br><span style="font-size:1rem">${ownerName}</span></div>`;
+                }
+
+                container.innerHTML = html;
+                
+                if(!isLocked && !state.players[myId].ready) {
+                    container.onclick = () => toggleTicketSelection(ticket.id);
+                }
+                
+                grid.appendChild(container);
+            });
+            
+            $('sel-current').innerText = mySelectedTicketIds.length;
+            $('btn-confirm-tickets').disabled = mySelectedTicketIds.length === 0 || state.players[myId].ready;
+            
+            if(state.players[myId].ready) {
+                $('btn-confirm-tickets').innerText = isHost ? "Đã xác nhận - Chờ Bắt Đầu" : "Đã xác nhận - Đang chờ Chủ phòng...";
+            } else {
+                $('btn-confirm-tickets').innerText = `Xác Nhận Chọn (${mySelectedTicketIds.length} tờ)`;
+            }
+        }
+
+        function toggleTicketSelection(tId) {
+            if(state.players[myId].ready) return;
+            
+            let idx = mySelectedTicketIds.indexOf(tId);
+            if(idx > -1) {
+                mySelectedTicketIds.splice(idx, 1);
+                broadcast('TICKET_SELECT', { ticketId: tId, isSelecting: false });
+            } else {
+                if(mySelectedTicketIds.length >= state.settings.maxTickets) {
+                    return showToast("Đã chọn tối đa số tờ!");
+                }
+                mySelectedTicketIds.push(tId);
+                broadcast('TICKET_SELECT', { ticketId: tId, isSelecting: true });
+            }
+            
+            // Xử lý UI nội bộ tức thì để không bị giật
+            let t = state.allTickets.find(x => x.id === tId);
+            if(t) {
+                if(idx > -1) t.owner = null;
+                else t.owner = myId;
+            }
+            renderSelectionGrid();
+        }
+
+        function confirmTickets() {
+            if(mySelectedTicketIds.length === 0) return;
+            
+            // Cập nhật trạng thái local cho bản thân để giao diện thay đổi ngay lập tức
+            state.players[myId].ready = true;
+            state.players[myId].tickets = mySelectedTicketIds;
+            renderSelectionGrid();
+            
+            broadcast('PLAYER_READY', { tickets: mySelectedTicketIds });
+            
+            if(isHost) {
+                checkAllPlayersReady();
+            }
+        }
+
+        function checkAllPlayersReady() {
+            const allReady = Object.values(state.players).every(p => p.ready);
+            $('btn-host-start-play').disabled = !allReady;
+        }
+
+        function hostStartPlay() {
+            if(!isHost) return;
+            state.status = 'playing';
+            syncState();
+            
+            if(state.settings.auto) {
+                $('btn-auto-toggle').style.display = 'block';
+                startAutoDraw();
+            }
+        }
+
+        // --- PLAYING LOGIC ---
+        function initHostPlayingScreen() {
+            showScreen('screen-host');
+            $('screen-host').querySelector('strong').innerText = roomCode;
+            myHints = 10;
+            revealedNumberIndex = -1;
+            
+            // Build board
+            const board = $('host-board');
+            board.innerHTML = '';
+            for(let i=1; i<=90; i++) {
+                board.innerHTML += `<div class="board-cell" id="board-cell-${i}">${i}</div>`;
+            }
+            
+            if(!state.settings.auto) {
+                $('btn-draw').style.display = 'block';
+                $('btn-auto-toggle').style.display = 'none';
+            } else {
+                $('btn-draw').style.display = 'none';
+                $('btn-auto-toggle').style.display = 'block';
+            }
+            
+            updateHostPlayerList();
+        }
+
+        function updateHostPlayerList() {
+            const list = $('host-player-status');
+            list.innerHTML = '';
+            for(let id in state.players) {
+                let p = state.players[id];
+                list.innerHTML += `<li><span>${p.name}</span> <span>${p.tickets.length} tờ</span></li>`;
+            }
+            
+            // Render Host Tickets
+            const container = $('host-tickets-container');
+            container.innerHTML = '';
+            let myTickets = state.allTickets.filter(t => mySelectedTicketIds.includes(t.id));
+            if(myTickets.length > 0) {
+                $('host-action-bar').style.display = 'flex';
+                myTickets.forEach(ticket => {
+                    const tDiv = document.createElement('div');
+                    tDiv.className = 'ticket-container';
+                    tDiv.dataset.id = ticket.id;
+                    
+                    let html = `<div class="ticket-header"><span>TỜ (BẢNG) ${ticket.id}</span></div>`;
+                    html += `<div class="ticket-grid">`;
+                    
+                    for(let r=0; r<9; r++) {
+                        if(r === 3 || r === 6) {
+                            html += `<div style="grid-column: span 9; text-align: center; font-size: 0.6rem; letter-spacing: 2px; color: #555; border-top: 1px dashed #999; border-bottom: 1px dashed #999; background: #fff; margin: 1px 0; padding: 2px 0;">-- -- Lô Tô -- --</div>`;
+                        }
+                        for(let c=0; c<9; c++) {
+                            let val = ticket.data[r][c];
+                            if(val) {
+                                html += `<div class="cell" data-val="${val}" data-r="${r}" data-c="${c}" onclick="toggleMark(this)">${val}</div>`;
+                            } else {
+                                html += `<div class="cell empty" style="background-color: ${ticket.color}"></div>`;
+                            }
+                        }
+                    }
+                    html += `</div>`;
+                    html += `<div class="row-progress">VÉ 1: 0/15 | VÉ 2: 0/15 | VÉ 3: 0/15</div>`;
+                    tDiv.innerHTML = html;
+                    container.appendChild(tDiv);
+                });
+            }
+        }
+
+        function initPlayerPlayingScreen() {
+            showScreen('screen-player');
+            myHints = 10;
+            revealedNumberIndex = -1;
+            
+            const container = $('player-tickets-container');
+            container.innerHTML = '';
+            
+            let myTickets = state.allTickets.filter(t => mySelectedTicketIds.includes(t.id));
+            
+            myTickets.forEach(ticket => {
+                const tDiv = document.createElement('div');
+                tDiv.className = 'ticket-container';
+                tDiv.dataset.id = ticket.id;
+                
+                let html = `<div class="ticket-header"><span>TỜ (BẢNG) ${ticket.id}</span></div>`;
+                html += `<div class="ticket-grid">`;
+                
+                for(let r=0; r<9; r++) {
+                    if(r === 3 || r === 6) {
+                        html += `<div style="grid-column: span 9; text-align: center; font-size: 0.6rem; letter-spacing: 2px; color: #555; border-top: 1px dashed #999; border-bottom: 1px dashed #999; background: #fff; margin: 1px 0; padding: 2px 0;">-- -- Lô Tô -- --</div>`;
+                    }
+                    for(let c=0; c<9; c++) {
+                        let val = ticket.data[r][c];
+                        if(val) {
+                            html += `<div class="cell" data-val="${val}" data-r="${r}" data-c="${c}" onclick="toggleMark(this)">${val}</div>`;
+                        } else {
+                            html += `<div class="cell empty" style="background-color: ${ticket.color}"></div>`;
+                        }
+                    }
+                }
+                html += `</div>`;
+                
+                html += `<div class="row-progress">VÉ 1: 0/15 | VÉ 2: 0/15 | VÉ 3: 0/15</div>`;
+                
+                tDiv.innerHTML = html;
+                container.appendChild(tDiv);
+            });
+        }
+
+        function toggleMark(cell) {
+            cell.classList.toggle('marked');
+            updateRowProgress(cell.closest('.ticket-container'));
+        }
+        
+        function updateRowProgress(ticketEl) {
+            let pDiv = ticketEl.querySelector('.row-progress');
+            let blockCounts = [0,0,0];
+            ticketEl.querySelectorAll('.cell.marked').forEach(c => {
+                let r = parseInt(c.dataset.r);
+                blockCounts[Math.floor(r/3)]++;
+            });
+            pDiv.innerText = `VÉ 1: ${blockCounts[0]}/15 | VÉ 2: ${blockCounts[1]}/15 | VÉ 3: ${blockCounts[2]}/15`;
+        }
+
+        // HOST DRAWING
+        function drawNumber() {
+            if(!isHost || state.availableNumbers.length === 0) return;
+            
+            const idx = Math.floor(Math.random() * state.availableNumbers.length);
+            const num = state.availableNumbers.splice(idx, 1)[0];
+            
+            state.drawnNumbers.push(num);
+            
+            if (state.settings.drawMode === 'math') {
+                const eq = generateMathEquation(num);
+                state.currentEquationText = eq.display;
+                setTimeout(() => { speak(eq.speak); }, 500);
+            } else {
+                state.currentEquationText = "";
+                setTimeout(() => { speak(numberToWords(num)); }, 500);
+            }
+            
+            syncState();
+        }
+        
+        function toggleAutoDraw() {
+            if(autoDrawInterval) {
+                clearInterval(autoDrawInterval);
+                autoDrawInterval = null;
+                $('btn-auto-toggle').innerText = "Tiếp Tục Quay";
+                $('btn-auto-toggle').style.backgroundColor = "var(--primary-color)";
+                $('btn-auto-toggle').style.color = "var(--bg-color)";
+            } else {
+                $('btn-auto-toggle').innerText = "Tạm Dừng";
+                $('btn-auto-toggle').style.backgroundColor = "var(--secondary-color)";
+                $('btn-auto-toggle').style.color = "white";
+                drawNumber();
+                autoDrawInterval = setInterval(() => {
+                    if(state.status === 'ended') clearInterval(autoDrawInterval);
+                    else drawNumber();
+                }, state.settings.speed);
+            }
+        }
+        
+        function startAutoDraw() {
+            $('btn-auto-toggle').innerText = "Tạm Dừng";
+            $('btn-auto-toggle').style.backgroundColor = "var(--secondary-color)";
+            drawNumber();
+            autoDrawInterval = setInterval(() => {
+                if(state.status === 'ended') clearInterval(autoDrawInterval);
+                else drawNumber();
+            }, state.settings.speed);
+        }
+
+        // BINGO LOGIC
+        function declareBingo(type) {
+            // Player side validation before sending
+            let valid = false;
+            let targetTicketId = null;
+            let targetRowIdx = null;
+            
+            document.querySelectorAll('.ticket-container').forEach(ticketEl => {
+                if(valid) return;
+                const tId = ticketEl.dataset.id;
+                let rowCounts = Array(9).fill(0);
+                ticketEl.querySelectorAll('.cell.marked').forEach(c => {
+                    rowCounts[parseInt(c.dataset.r)]++;
+                });
+                
+                if(type === 'loto') {
+                    for(let i=0; i<9; i++) {
+                        if(rowCounts[i] === 5) {
+                            valid = true; targetTicketId = tId; targetRowIdx = i; break;
+                        }
+                    }
+                } else if(type === 'fullhouse') {
+                    for(let b=0; b<3; b++) {
+                        if(rowCounts[b*3] + rowCounts[b*3+1] + rowCounts[b*3+2] === 15) {
+                            valid = true; targetTicketId = tId; break;
+                        }
+                    }
+                }
+            });
+            
+            if(!valid) {
+                return showToast("Chưa đủ điều kiện! Bạn chưa đánh dấu đủ ô.");
+            }
+            
+            broadcast('BINGO_CLAIM', { type, ticketId: targetTicketId, rowIdx: targetRowIdx });
+            
+            // If self is host
+            if(isHost) {
+                handleBingoClaim(myId, type, targetTicketId, targetRowIdx);
+            }
+        }
+
+        function handleBingoClaim(playerId, type, ticketId, rowIdx) {
+            // Validate against drawnNumbers
+            let ticket = state.allTickets.find(t => t.id === ticketId);
+            if(!ticket) return;
+            
+            let success = false;
+            
+            if(type === 'loto') {
+                // Check if all 5 numbers in rowIdx are in drawnNumbers
+                let rowNums = ticket.data[rowIdx].filter(n => n !== null);
+                success = rowNums.every(n => state.drawnNumbers.includes(n));
+            } else if (type === 'fullhouse') {
+                for(let b=0; b<3; b++) {
+                    let allNums = [];
+                    for(let r=b*3; r<b*3+3; r++) {
+                        allNums = allNums.concat(ticket.data[r].filter(n => n !== null));
+                    }
+                    if(allNums.every(n => state.drawnNumbers.includes(n))) {
+                        success = true;
+                        break;
+                    }
+                }
+            }
+            
+            if(success) {
+                // Pause game
+                if(autoDrawInterval) clearInterval(autoDrawInterval);
+                
+                let pName = state.players[playerId].name;
+                broadcast('BINGO_RESULT', { success: true, playerName: pName, type });
+                showWinPopup(pName, type);
+            } else {
+                broadcast('BINGO_RESULT', { success: false, target: playerId });
+            }
+        }
+
+        // --- EFFECTS & EMOJIS ---
+        function sendEmoji(emoji) {
+            broadcast('EMOJI', { emoji });
+            showFloatingEmoji(emoji);
+        }
+        
+        function showFloatingEmoji(emoji) {
+            const el = document.createElement('div');
+            el.className = 'floating-emoji';
+            el.innerText = emoji;
+            el.style.left = (20 + Math.random() * 60) + 'vw';
+            el.style.bottom = '100px';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 2000);
+        }
+
+        function showWinPopup(playerName, type) {
+            speak(`Chúc mừng ${playerName} đã trúng ${type === 'loto' ? 'Lô Tô' : 'Full House'}`);
+            $('win-type').innerText = type === 'loto' ? 'LÔ TÔ!' : 'FULL HOUSE!';
+            $('win-player-name').innerText = playerName;
+            $('win-popup').classList.add('active');
+            startFireworks();
+        }
+        
+        function closeWinPopup() {
+            $('win-popup').classList.remove('active');
+            stopFireworks();
+        }
+
+        // --- FIREWORKS CANVAS ---
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+        let fwWidth, fwHeight, particles = [], fwAnimId;
+
+        function resizeCanvas() {
+            fwWidth = window.innerWidth;
+            fwHeight = window.innerHeight;
+            canvas.width = fwWidth;
+            canvas.height = fwHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function createParticles(x, y) {
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    size: Math.random() * 3 + 2,
+                    color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+                    life: 1,
+                    decay: Math.random() * 0.02 + 0.01
+                });
+            }
+        }
+
+        function animateFireworks() {
+            ctx.clearRect(0, 0, fwWidth, fwHeight);
+            if(Math.random() < 0.05) createParticles(Math.random() * fwWidth, Math.random() * fwHeight / 2);
+            
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.1; // gravity
+                p.life -= p.decay;
+                
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+            fwAnimId = requestAnimationFrame(animateFireworks);
+        }
+
+        function startFireworks() {
+            if(!fwAnimId) {
+                particles = [];
+                animateFireworks();
+            }
+        }
+
+        function stopFireworks() {
+            if(fwAnimId) {
+                cancelAnimationFrame(fwAnimId);
+                fwAnimId = null;
+                ctx.clearRect(0, 0, fwWidth, fwHeight);
+            }
+        }
+    </script>
+</body>
+</html>
