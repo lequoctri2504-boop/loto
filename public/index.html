@@ -737,6 +737,20 @@
             }
         };
 
+        // Hack để mở khóa (unlock) âm thanh trên trình duyệt điện thoại (iOS/Android)
+        let audioUnlocked = false;
+        const unlockAudio = () => {
+            if (!audioUnlocked && 'speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance('');
+                speechSynthesis.speak(u);
+                audioUnlocked = true;
+                document.removeEventListener('click', unlockAudio);
+                document.removeEventListener('touchstart', unlockAudio);
+            }
+        };
+        document.addEventListener('click', unlockAudio);
+        document.addEventListener('touchstart', unlockAudio);
+
         let spamCount = 0;
         let spamPenaltyTime = 0;
 
