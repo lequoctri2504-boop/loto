@@ -547,6 +547,10 @@
         </div>
         
         <div style="height: 80px;"></div>
+        <div id="host-kick-list" style="display: none; width: 100%; max-width: 500px; margin: 0 auto 20px auto; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px;">
+            <h4 style="margin-bottom: 10px; text-align: left;">Chờ người chơi:</h4>
+            <ul id="selection-unready-list" class="player-list" style="font-size: 0.9rem;"></ul>
+        </div>
         <div class="action-bar">
             <button id="btn-confirm-tickets" onclick="confirmTickets()" disabled>Xác Nhận Chọn (<span id="sel-btn-count">0</span>)</button>
             <button id="btn-host-start-play" class="danger" onclick="hostStartPlay()" style="display: none;" disabled>Bắt Đầu Quay Số!</button>
@@ -733,14 +737,25 @@
             }
         };
 
+        let spamCount = 0;
+        let spamPenaltyTime = 0;
+
         const playInsult = () => {
+            spamCount++;
+            if (spamCount >= 5) {
+                spamPenaltyTime = Date.now() + 60000;
+                spamCount = 0;
+            }
             const insults = [
                 "chơi ăn gian à",
                 "bẩn tính thế",
                 "tâm sinh tướng",
                 "có công mài sắt có ngày ăn gian",
                 "coi coi cái mặt đểu chưa kìa",
-                "đồ điếm thúi, thối tha này"
+                "đồ điếm thúi, thối tha này",
+                "tài lanh lắm",
+                "chơi bẩn là giỏi",
+                "nhấn dữ vậy ní"
             ];
             const insult = insults[Math.floor(Math.random() * insults.length)];
             speak(insult);
@@ -826,6 +841,19 @@
                         playInsult();
                     }
                     break;
+                    
+                case 'KICKED':
+                    if (payload.target === myId) {
+                        showToast("Bạn đã bị Chủ phòng đuổi!");
+                        showScreen('screen-main');
+                    }
+                    break;
+                    
+                case 'SPEAK_AUDIO':
+                    if (!isHost) {
+                        speak(payload.text);
+                    }
+                    break;
 
                 case 'EMOJI':
                     showFloatingEmoji(payload.emoji);
@@ -838,6 +866,18 @@
                 broadcast('SYNC_STATE', { state });
                 updateUIBasedOnState();
             }
+        }
+        
+        function kickPlayer(id) {
+            if (!isHost) return;
+            delete state.players[id];
+            broadcast('KICKED', { target: id });
+            
+            if (state.status === 'selecting') {
+                const allReady = Object.keys(state.players).length > 0 && Object.values(state.players).every(p => p.ready);
+                $('btn-host-start-play').disabled = !allReady;
+            }
+            syncState();
         }
 
         // --- KHỞI TẠO & VÀO PHÒNG ---
@@ -976,7 +1016,8 @@
                 let count = 0;
                 for(let id in state.players) {
                     count++;
-                    list.innerHTML += `<li><span>${state.players[id].name} ${id === myId ? '(Bạn)' : ''}</span> <span>${state.players[id].isHost ? '👑' : '🟢'}</span></li>`;
+                    let kickBtn = (isHost && id !== myId) ? `<button onclick="kickPlayer('${id}')" style="background:#e53935; padding: 2px 10px; font-size: 0.8rem; border-radius: 5px; margin-right: 10px;">Đuổi</button>` : '';
+                    list.innerHTML += `<li><span>${state.players[id].name} ${id === myId ? '(Bạn)' : ''}</span> <span>${kickBtn} ${state.players[id].isHost ? '👑' : '🟢'}</span></li>`;
                 }
                 $('player-count').innerText = count;
                 if(isHost) {
@@ -1010,9 +1051,20 @@
                 renderSelectionGrid();
                 
                 if(isHost) {
-                    const allReady = Object.values(state.players).every(p => p.ready);
+                    const allReady = Object.keys(state.players).length > 0 && Object.values(state.players).every(p => p.ready);
                     $('btn-host-start-play').style.display = 'block';
                     $('btn-host-start-play').disabled = !allReady;
+                    
+                    const unreadyList = Object.keys(state.players).filter(id => !state.players[id].ready && id !== myId);
+                    if (unreadyList.length > 0) {
+                        $('host-kick-list').style.display = 'block';
+                        $('selection-unready-list').innerHTML = '';
+                        unreadyList.forEach(id => {
+                            $('selection-unready-list').innerHTML += `<li><span>${state.players[id].name}</span> <button onclick="kickPlayer('${id}')" style="background:#e53935; padding: 2px 10px; font-size: 0.8rem; border-radius: 5px;">Đuổi</button></li>`;
+                        });
+                    } else {
+                        $('host-kick-list').style.display = 'none';
+                    }
                 }
             }
 
@@ -1314,6 +1366,12 @@
         }
 
         function toggleMark(cell) {
+            if (!cell.classList.contains('marked')) {
+                const totalMarked = document.querySelectorAll('.cell.marked').length;
+                if (totalMarked >= state.drawnNumbers.length + 1) {
+                    return showToast("Đánh dấu quá nhiều! Mới ra " + state.drawnNumbers.length + " số.");
+                }
+            }
             cell.classList.toggle('marked');
             updateRowProgress(cell.closest('.ticket-container'));
         }
@@ -1340,10 +1398,10 @@
             if (state.settings.drawMode === 'math') {
                 const eq = generateMathEquation(num);
                 state.currentEquationText = eq.display;
-                setTimeout(() => { speak(eq.speak); }, 500);
+                setTimeout(() => { broadcast('SPEAK_AUDIO', { text: eq.speak }); speak(eq.speak); }, 500);
             } else {
                 state.currentEquationText = "";
-                setTimeout(() => { speak(numberToWords(num)); }, 500);
+                setTimeout(() => { let t = numberToWords(num); broadcast('SPEAK_AUDIO', { text: t }); speak(t); }, 500);
             }
             
             syncState();
@@ -1380,6 +1438,11 @@
 
         // BINGO LOGIC
         function declareBingo(type) {
+            if (Date.now() < spamPenaltyTime) {
+                let left = Math.ceil((spamPenaltyTime - Date.now()) / 1000);
+                return showToast(`Bạn đang bị phạt! Còn ${left} giây.`);
+            }
+            
             // Player side validation before sending
             let valid = false;
             let targetTicketId = null;
@@ -1550,6 +1613,28 @@
                 ctx.clearRect(0, 0, fwWidth, fwHeight);
             }
         }
+        init();
+
+        setInterval(() => {
+            if (state.status === 'playing' && Date.now() < spamPenaltyTime) {
+                let left = Math.ceil((spamPenaltyTime - Date.now()) / 1000);
+                document.querySelectorAll('.action-bar button').forEach(btn => {
+                    if (btn.innerText.includes("LÔ TÔ") || btn.innerText.includes("FULL HOUSE") || btn.innerText.includes("PHẠT")) {
+                        btn.disabled = true;
+                        if (!btn.dataset.original) btn.dataset.original = btn.innerText;
+                        btn.innerText = `PHẠT (${left}s)`;
+                    }
+                });
+            } else if (state.status === 'playing' && spamPenaltyTime > 0 && Date.now() >= spamPenaltyTime) {
+                spamPenaltyTime = 0;
+                document.querySelectorAll('.action-bar button').forEach(btn => {
+                    if (btn.dataset.original) {
+                        btn.disabled = false;
+                        btn.innerText = btn.dataset.original;
+                    }
+                });
+            }
+        }, 1000);
     </script>
 </body>
 </html>
